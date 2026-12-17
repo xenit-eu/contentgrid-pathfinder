@@ -1,87 +1,93 @@
 plugins {
-	id 'java'
-	id 'org.springframework.boot'
-	id 'io.spring.dependency-management'
-	id 'io.freefair.lombok'
-	// Opts in to the conventions plugin's Spotless defaults (removeUnusedImports).
-	id 'com.diffplug.spotless'
+    id 'java'
+    id 'org.springframework.boot'
+    id 'io.spring.dependency-management'
+    id 'io.freefair.lombok'
+    // Opts in to the conventions plugin's Spotless defaults (removeUnusedImports).
+    id 'com.diffplug.spotless'
 }
 
 configurations {
-	compileOnly {
-		extendsFrom annotationProcessor
-	}
+    compileOnly {
+        extendsFrom annotationProcessor
+    }
 }
 
 springBoot {
-	buildInfo()
+    buildInfo()
 }
 
 dependencies {
-	implementation 'org.springframework.boot:spring-boot-starter-actuator'
-	implementation 'io.fabric8:kubernetes-client:8.0.0'
-	implementation 'io.projectreactor:reactor-core'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'io.fabric8:kubernetes-client:8.0.0'
+    implementation 'io.projectreactor:reactor-core'
 
-	implementation 'io.projectreactor:reactor-core-micrometer'
-	implementation 'io.micrometer:micrometer-observation'
-	implementation 'io.micrometer:micrometer-registry-prometheus'
-	implementation 'org.springframework.boot:spring-boot-starter-webflux'
+    implementation 'io.projectreactor:reactor-core-micrometer'
+    implementation 'io.micrometer:micrometer-observation'
+    implementation 'io.micrometer:micrometer-registry-prometheus'
+    implementation 'org.springframework.boot:spring-boot-starter-webflux'
 
-	testImplementation 'org.springframework.boot:spring-boot-starter-test'
-	testImplementation "org.testcontainers:testcontainers"
-	testImplementation "org.testcontainers:testcontainers-junit-jupiter"
-	testImplementation "org.testcontainers:testcontainers-k3s"
-	testImplementation 'org.awaitility:awaitility'
-	testImplementation 'org.assertj:assertj-core'
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation "org.testcontainers:testcontainers"
+    testImplementation "org.testcontainers:testcontainers-junit-jupiter"
+    testImplementation "org.testcontainers:testcontainers-k3s"
+    testImplementation 'org.awaitility:awaitility'
+    testImplementation 'org.assertj:assertj-core'
 }
 
 bootBuildImage {
-	def repository = "ghcr.io/xenit-eu/contentgrid-pathfinder"
-	imageName = "${repository}:${project.version}"
-	tags = "${project.version}".endsWith('SNAPSHOT') ? [ "${repository}:SNAPSHOT" ] : null
+    def repository = "ghcr.io/xenit-eu/contentgrid-pathfinder"
+    imageName = "${repository}:${project.version}"
+    tags = "${project.version}".endsWith('SNAPSHOT') ? [ "${repository}:SNAPSHOT" ] : null
 
-	docker {
-		publishRegistry {
-			url = project.findProperty('DOCKER_PUBLISH_REGISTRY_URL')
-			username = project.findProperty('DOCKER_PUBLISH_REGISTRY_USERNAME')
-			password = project.findProperty('DOCKER_PUBLISH_REGISTRY_PASSWORD')
-		}
-	}
+    // Budget for Netty's direct buffers while allowing explicit runtime JVM options to override the default.
+    environment.putAll([
+            'BPE_PREPEND_JAVA_TOOL_OPTIONS': '-XX:MaxDirectMemorySize=128M',
+            'BPE_DELIM_JAVA_TOOL_OPTIONS': ' '
+    ])
+
+    docker {
+        publishRegistry {
+            url = project.findProperty('DOCKER_PUBLISH_REGISTRY_URL')
+            username = project.findProperty('DOCKER_PUBLISH_REGISTRY_USERNAME')
+            password = project.findProperty('DOCKER_PUBLISH_REGISTRY_PASSWORD')
+        }
+    }
 }
 
 bootRun {
-	args = ["--spring.profiles.active=bootRun"]
+    args = ["--spring.profiles.active=bootRun"]
 }
 
 allprojects {
-	pluginManager.withPlugin('java') {
-		java {
-			toolchain {
-				languageVersion = JavaLanguageVersion.of(17)
-			}
-		}
+    pluginManager.withPlugin('java') {
+        java {
+            toolchain {
+                languageVersion = JavaLanguageVersion.of(17)
+            }
+        }
 
-		tasks.named('test', Test).configure {
-			useJUnitPlatform {
-				excludeTags('integration')
-			}
-		}
+        tasks.named('test', Test).configure {
+            useJUnitPlatform {
+                excludeTags('integration')
+            }
+        }
 
-		tasks.register('integrationTest', Test) {
-			useJUnitPlatform {
-				includeTags('integration')
-			}
-			shouldRunAfter test
-		}
+        tasks.register('integrationTest', Test) {
+            useJUnitPlatform {
+                includeTags('integration')
+            }
+            shouldRunAfter test
+        }
 
-		tasks.named('check').configure {
-			dependsOn 'integrationTest'
-		}
-	}
+        tasks.named('check').configure {
+            dependsOn 'integrationTest'
+        }
+    }
 
-	plugins.withType(io.freefair.gradle.plugins.lombok.LombokPlugin).whenPluginAdded { p ->
-		lombok {
-			version = lombokVersion
-		}
-	}
+    plugins.withType(io.freefair.gradle.plugins.lombok.LombokPlugin).whenPluginAdded { p ->
+        lombok {
+            version = lombokVersion
+        }
+    }
 }
